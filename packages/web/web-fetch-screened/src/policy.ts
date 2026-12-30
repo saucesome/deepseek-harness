@@ -55,7 +55,7 @@ const LOCAL_HOSTNAME_SUFFIX = `.${LOCAL_HOSTNAME}`
  * @returns true when the hostname names a local or private destination.
  */
 export function isLocalOrPrivateHost(hostname: string): boolean {
-  const host = hostname.toLowerCase()
+  const host = hostname.toLowerCase().replace(/\.+$/, '')
   if (host === LOCAL_HOSTNAME || host.endsWith(LOCAL_HOSTNAME_SUFFIX)) return true
   const bare = stripIpv6Brackets(host)
   if (isIP(bare) === 0) return false

@@ -8,6 +8,7 @@
  * @module @deepseek-ai/dsh-web-fetch-screened/provider
  */
 
+import { isIP } from 'node:net'
 import { deadline } from '@deepseek-ai/dsh-timeout'
 import { WebError } from '@deepseek-ai/dsh-web'
 import type { WebFetchBody, WebFetchProvider, WebFetchRequest, WebFetchResult } from '@deepseek-ai/dsh-web'
@@ -15,13 +16,16 @@ import { extractReadableText, extractRenderedText } from './extract.ts'
 import type { PageFetch } from './crawler.ts'
 import { fetchRenderedPage } from './crawler.ts'
 import type { CrawlerSettings, RenderedPage } from './crawler.ts'
-import { validateFetchUrl } from './policy.ts'
+import { isNonPublicAddress, validateFetchUrl } from './policy.ts'
 import { createScreener } from './screener.ts'
 import type { ScreeningOutcome } from './screen.ts'
 import { screenPageText } from './screen.ts'
 
 /** Stable id this provider registers under. */
 export const SCREENED_FETCH_PROVIDER_ID = 'screened'
+
+/** Hostname resolver returning every IP address DNS reports for a host. */
+export type HostResolver = (hostname: string) => Promise<readonly string[]>
 
 /** Resolved provider settings (the plugin's schemastery Config supplies every default). */
 export interface ScreenedFetchSettings {
@@ -45,6 +49,8 @@ export interface ScreenedFetchSettings {
   readonly crawlerMaxResults: number
   /** Page request implementation; a composition may inject one. */
   readonly fetchPage: PageFetch
+  /** Optional DNS lookup used to reject hostnames resolving to non-public IP addresses. */
+  readonly resolveHost?: HostResolver
 }
 
 /** What one fetch produced before screening: the text to judge and whether the bound cut it. */
@@ -63,13 +69,6 @@ export const DEFAULT_USER_AGENT = 'deepseek-harness/0.0.1 (+https://github.com/d
 /** The anonymous public HTTP(S) fetch provider whose text is screened before it reaches a model. */
 export class ScreenedFetchProvider implements WebFetchProvider {
   readonly id = SCREENED_FETCH_PROVIDER_ID
-
-  /**
-   * The signal the current fetch's deadline owns. One field, one owner: every transport call and
-   * every error classification of one fetch reads it, so the deadline and the caller's cancellation
-   * stay a single lifecycle instead of two sources of truth.
-   */
-  private activeSignal: AbortSignal = new AbortController().signal
 
   /**
    * @param settings - resolved screener, thresholds, bounds, and transport.
@@ -92,13 +91,14 @@ export class ScreenedFetchProvider implements WebFetchProvider {
     // One deadline bounds the page request, the crawler request, and every screener batch, so a
     // page cannot spend the whole tool budget across several round trips.
     using timeout = deadline(signal, this.settings.timeoutMs, 'WEB_FETCH_TIMEOUT')
-    this.activeSignal = timeout.signal
+    const activeSignal = timeout.signal
 
     const url = validateFetchUrl(request.url)
+    await this.verifyPublicDns(url, activeSignal)
     const crawler = this.settings.crawler
     const page = crawler === undefined
-      ? await this.readPage(url)
-      : await this.readRendered(url, crawler)
+      ? await this.readPage(url, activeSignal)
+      : await this.readRendered(url, crawler, activeSignal)
 
     const outcome: ScreeningOutcome = await screenPageText({
       text: page.rendered ? extractRenderedText(page.text) : extractReadableText(page.text),
@@ -107,7 +107,7 @@ export class ScreenedFetchProvider implements WebFetchProvider {
         authToken: this.settings.screenerAuthToken,
         userAgent: DEFAULT_USER_AGENT,
         ...this.settings.screenerModelSha !== undefined ? { modelSha256: this.settings.screenerModelSha } : {},
-      }, this.settings.fetchPage, timeout.signal),
+      }, this.settings.fetchPage, activeSignal),
       highThreshold: this.settings.highThreshold,
       elevatedThreshold: this.settings.elevatedThreshold,
     })
@@ -121,8 +121,34 @@ export class ScreenedFetchProvider implements WebFetchProvider {
     }
   }
 
+  /** Reject any hostname whose DNS resolution includes a non-public IP address. */
+  private async verifyPublicDns(url: URL, activeSignal: AbortSignal): Promise<void> {
+    if (this.settings.resolveHost === undefined) return
+    const bare = url.hostname.startsWith('[') && url.hostname.endsWith(']')
+      ? url.hostname.slice(1, -1)
+      : url.hostname
+    if (isIP(bare) !== 0) return
+    let addresses: readonly string[]
+    try {
+      addresses = await this.settings.resolveHost(bare)
+    } catch (error: unknown) {
+      throw this.translateTransportError(error, activeSignal)
+    }
+    if (addresses.length === 0) {
+      throw new WebError(`DNS lookup returned no addresses for "${bare}"`, 'WEB_PROVIDER_ERROR')
+    }
+    for (const addr of addresses) {
+      if (isNonPublicAddress(addr)) {
+        throw new WebError(
+          `URL hostname "${bare}" resolved to local or private address "${addr}"`,
+          'WEB_BLOCKED_URL',
+        )
+      }
+    }
+  }
+
   /** Read the page itself: a bounded body, decoded and classified by content type. */
-  private async readPage(url: URL): Promise<RetrievedPage> {
+  private async readPage(url: URL, activeSignal: AbortSignal): Promise<RetrievedPage> {
     let response: Response
     try {
       response = await this.settings.fetchPage(url.toString(), {
@@ -131,13 +157,13 @@ export class ScreenedFetchProvider implements WebFetchProvider {
           'accept': 'text/html,application/xhtml+xml,text/*;q=0.9,application/json;q=0.8',
           'user-agent': DEFAULT_USER_AGENT,
         },
-        signal: this.activeSignal,
+        signal: activeSignal,
         // Every hop re-validates the destination, and a redirect the caller did not ask for is not
         // a page this provider may fetch: the tool's own retry path is a fresh call.
         redirect: 'error',
       })
     } catch (error: unknown) {
-      throw this.translateTransportError(error)
+      throw this.translateTransportError(error, activeSignal)
     }
 
     const declared = response.headers.get('content-length')
@@ -145,7 +171,7 @@ export class ScreenedFetchProvider implements WebFetchProvider {
       throw new WebError(`response exceeds the maximum of ${this.settings.maxBytes} bytes`, 'WEB_FETCH_TOO_LARGE')
     }
 
-    const { text, truncated } = await this.readCapped(response)
+    const { text, truncated } = await this.readCapped(response, activeSignal)
     return { text, truncated, rendered: false, statusCode: response.status }
   }
 
@@ -154,20 +180,20 @@ export class ScreenedFetchProvider implements WebFetchProvider {
    * caller sees the crawler's text screened exactly like a plain page's. The crawler reports no HTTP
    * status of its own; 200 states that the read itself succeeded.
    */
-  private async readRendered(url: URL, crawler: CrawlerSettings): Promise<RetrievedPage> {
+  private async readRendered(url: URL, crawler: CrawlerSettings, activeSignal: AbortSignal): Promise<RetrievedPage> {
     let rendered: RenderedPage
     try {
       // One deadline owns the whole fetch: the crawler client adds no timer of its own, so this
       // bound and the caller's cancellation are the only two things that can end the request.
       rendered = await fetchRenderedPage(url, crawler, this.settings.crawlerMaxResults, this.settings.fetchPage)
     } catch (error: unknown) {
-      throw this.translateTransportError(error)
+      throw this.translateTransportError(error, activeSignal)
     }
     return { ...rendered, rendered: true, statusCode: 200 }
   }
 
   /** Read the response body under the byte cap, decoding UTF-8. */
-  private async readCapped(response: Response): Promise<{ text: string; truncated: boolean }> {
+  private async readCapped(response: Response, activeSignal: AbortSignal): Promise<{ text: string; truncated: boolean }> {
     /* v8 ignore next -- a 2xx Response from fetch always exposes a body stream; the guard is defensive. */
     if (response.body === null) return { text: '', truncated: false }
     const reader = response.body.getReader() as ReadableStreamDefaultReader<Uint8Array>
@@ -190,7 +216,7 @@ export class ScreenedFetchProvider implements WebFetchProvider {
         total += value.byteLength
       }
     } catch (error: unknown) {
-      throw this.translateTransportError(error)
+      throw this.translateTransportError(error, activeSignal)
     } finally {
       /* v8 ignore next 3 -- cancelling a completed or already-broken read settles without rejecting. */
       await reader.cancel().catch(() => {
@@ -211,7 +237,7 @@ export class ScreenedFetchProvider implements WebFetchProvider {
    * an aborted caller signal is `WEB_ABORTED`, and anything else is a transport failure. A screener
    * or crawler error passes through untouched — those failures already name their own cause.
    */
-  private translateTransportError(error: unknown): WebError {
+  private translateTransportError(error: unknown, activeSignal: AbortSignal): WebError {
     if (error instanceof WebError) return error
     // The deadline's own reason carries its code and its length; a caller's cancellation carries
     // neither. Reading the failure itself settles which lifecycle ended the request.
@@ -219,7 +245,7 @@ export class ScreenedFetchProvider implements WebFetchProvider {
     if (reason?.code === 'WEB_FETCH_TIMEOUT' && typeof reason.timeoutMs === 'number') {
       return new WebError(`web fetch timed out after ${reason.timeoutMs} ms`, 'WEB_FETCH_TIMEOUT', { cause: error })
     }
-    if (this.activeSignal.aborted || (error instanceof Error && error.name === 'AbortError')) {
+    if (activeSignal.aborted || (error instanceof Error && error.name === 'AbortError')) {
       return new WebError('web fetch aborted', 'WEB_ABORTED', { cause: error })
     }
     return new WebError(`web fetch failed: ${String(error)}`, 'WEB_PROVIDER_ERROR', { cause: error })

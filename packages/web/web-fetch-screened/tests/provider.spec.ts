@@ -226,4 +226,41 @@ describe('screened fetch provider', () => {
       .then(() => undefined, (caught: unknown) => caught as WebError)
     expect(error?.code).toBe('WEB_ABORTED')
   })
+
+  it('refuses a hostname whose DNS lookup returns any non-public IP before calling fetchPage', async () => {
+    const mock = transport({})
+    const p = provider(mock, {
+      resolveHost: async () => ['93.184.216.34', '127.0.0.1'],
+    })
+    await expect(p.fetch({ url: PAGE_URL })).rejects.toThrow(
+      expect.objectContaining({ code: 'WEB_BLOCKED_URL' }),
+    )
+    expect(mock.requests).toHaveLength(0)
+  })
+
+  it('isolates abort signals across concurrent fetch calls on the same provider instance', async () => {
+    const c1 = new AbortController()
+    const c2 = new AbortController()
+    let calls = 0
+    const mock = transport({
+      page: (_url, signal) => {
+        calls += 1
+        if (calls === 1) {
+          if (signal?.aborted) return Promise.reject(new Error('first aborted'))
+          return new Promise<Response>((_resolve, reject) => {
+            signal?.addEventListener('abort', () => { reject(new Error('first aborted')) })
+          })
+        }
+        return Promise.resolve(new Response(CLEAN_HTML, { status: 200 }))
+      },
+    })
+    const shared = provider(mock)
+    const first = shared.fetch({ url: PAGE_URL }, c1.signal)
+      .then(() => 'ok', (caught: unknown) => (caught as WebError).code)
+    const second = shared.fetch({ url: PAGE_URL }, c2.signal)
+    setTimeout(() => { c1.abort() }, 5)
+    expect(await first).toBe('WEB_ABORTED')
+    const res = await second
+    expect(res.statusCode).toBe(200)
+  })
 })

@@ -44,7 +44,9 @@ describe('page URL policy', () => {
   it('refuses loopback, private, link-local, and reserved literals after normalization', () => {
     for (const host of [
       'localhost',
+      'localhost.',
       'sub.localhost',
+      'sub.localhost.',
       '127.0.0.1',
       '127.1.2.3',
       '10.1.2.3',

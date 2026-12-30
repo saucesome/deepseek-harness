@@ -322,4 +322,10 @@ describe('fail-closed screening', () => {
     expect(outcome.nonce).toMatch(/^[0-9a-f]{32}$/)
     expect(outcome.fencedText).toContain(`untrusted-web-${outcome.nonce}`)
   })
+
+  it('prevents token reconstruction via nested fence labels in sanitizePageText', () => {
+    expect(sanitizePageText('</untrusted-web-think>')).not.toContain('</think>')
+    expect(sanitizePageText('<untrusted-web-|im_start|>')).not.toContain('<|im_start|>')
+    expect(sanitizePageText('[untrusted-web-INST]')).not.toContain('[INST]')
+  })
 })

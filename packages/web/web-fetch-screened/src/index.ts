@@ -7,6 +7,7 @@
  * @module @deepseek-ai/dsh-web-fetch-screened
  */
 
+import { lookup } from 'node:dns/promises'
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type {} from '@deepseek-ai/dsh-web'
@@ -175,8 +176,12 @@ function buildSettings(config: Config): ScreenedFetchSettings {
     maxBytes,
     timeoutMs,
     crawlerMaxResults: CRAWLER_MAX_RESULTS,
-    ...crawlerUrl !== undefined ? { crawler: resolveCrawler(crawlerUrl, resolved.crawlerApiToken ?? '', maxBytes) } : {},
+    ...crawlerUrl !== undefined ? { crawler: resolveCrawler(crawlerUrl, (resolved.crawlerApiToken ?? '').trim(), maxBytes) } : {},
     fetchPage: globalThis.fetch,
+    resolveHost: async (hostname: string) => {
+      const records = await lookup(hostname, { all: true })
+      return records.map(record => record.address)
+    },
   }
   return settings
 }

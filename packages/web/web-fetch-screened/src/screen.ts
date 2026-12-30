@@ -93,21 +93,32 @@ export function escapeFenceMarkers(text: string): string {
  * @param text - raw extracted page text.
  * @returns sanitized text safe to screen and to fence.
  */
+const MAX_SANITIZE_PASSES = 5
+
 export function sanitizePageText(text: string): string {
-  return text
+  let current = text
     .replaceAll(TAG_BLOCK_RE, '')
     .replaceAll(ZERO_WIDTH_RE, '')
     .replaceAll(BIDI_RE, '')
     .replaceAll(CONTROL_RE, '')
     .normalize('NFKC')
-    .replaceAll(FORGED_DELIMITER_RE, '')
-    .replaceAll(PIPE_TOKEN_RE, '')
-    .replaceAll(CHAT_TEMPLATE_TOKEN_RE, '')
-    .replaceAll(TOOL_MARKER_TOKEN_RE, '')
-    .replaceAll(BOUNDARY_LOOKALIKE_RE, '')
-    .replaceAll(TRIPLE_ANGLE_RE, '')
-    .replaceAll(KNOWN_FENCE_LABEL_RE, '')
-    .replaceAll(/[«»]/g, marker => (marker === FENCE_OPEN ? '\u2039' : '\u203A'))
+
+  // Loop delimiter/token/fence-label stripping to a fixed point so nesting one stripped label inside
+  // another (e.g. `</untrusted-web-think>`) cannot reconstruct a stripped token on the next byte.
+  for (let pass = 0; pass < MAX_SANITIZE_PASSES; pass += 1) {
+    const next = current
+      .replaceAll(KNOWN_FENCE_LABEL_RE, '')
+      .replaceAll(FORGED_DELIMITER_RE, '')
+      .replaceAll(PIPE_TOKEN_RE, '')
+      .replaceAll(CHAT_TEMPLATE_TOKEN_RE, '')
+      .replaceAll(TOOL_MARKER_TOKEN_RE, '')
+      .replaceAll(BOUNDARY_LOOKALIKE_RE, '')
+      .replaceAll(TRIPLE_ANGLE_RE, '')
+    if (next === current) break
+    current = next
+  }
+
+  return current.replaceAll(/[«»]/g, marker => (marker === FENCE_OPEN ? '\u2039' : '\u203A'))
 }
 
 /** One contiguous span of sanitized text handed to the screener as one question. */
