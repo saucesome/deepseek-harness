@@ -4168,6 +4168,39 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-web-fetch-http -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-web-fetch-screened -->
+<a id="deepseek-aidsh-web-fetch-screened"></a>
+
+## `@deepseek-ai/dsh-web-fetch-screened`
+
+- `inject`: `web`
+- `source`: [`packages/web/web-fetch-screened/src/index.ts:59`](../packages/web/web-fetch-screened/src/index.ts)
+
+```ts config-catalog
+/** Plugin config: every deployment-varying setting is validated here, never hardcoded. */
+export interface Config {
+  /** Page-protection screener endpoint. Required: without it no page text is ever returned. */
+  screenerUrl?: string
+  /** Bearer token sent to the screener. Empty sends no `Authorization` header. */
+  screenerAuthToken?: string
+  /** Pinned 64-hex digest of the screener's model; every answer must report it. */
+  screenerModelSha?: string
+  /** Crawl4AI-compatible endpoint for JS-rendered pages. Omitted = no rendered path. */
+  crawlerUrl?: string
+  /** Bearer token sent to the crawler. Empty sends no `Authorization` header. */
+  crawlerApiToken?: string
+  /** Per-fetch timeout in milliseconds, within Node's timer range. */
+  timeoutMs?: number
+  /** Maximum response body size in bytes. */
+  maxBytes?: number
+  /** Score at or above which a screening unit is withheld from the page. */
+  highThreshold?: number
+  /** Score at or above which a surviving unit is reported as an elevated warning. */
+  elevatedThreshold?: number
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-web-fetch-screened -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-web-search-deepseek -->
 <a id="deepseek-aidsh-web-search-deepseek"></a>
 

@@ -1,0 +1,58 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/web/web-fetch-screened/README.md
+/:
+  en: 107c7e54fe1dfbdb
+  zh: 3e4ce5b3bb9c68f6
+/deepseek-ai-dsh-web-fetch-screened:
+  en: e9e2e0d8991ff33a
+  zh: 989554a35da7e976
+/deepseek-ai-dsh-web-fetch-screened/summary:
+  en: 262983e6a29bda95
+  zh: 2be610aef918d155
+/deepseek-ai-dsh-web-fetch-screened/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: 09388d293f9be9cb
+/deepseek-ai-dsh-web-fetch-screened/use-this-package:
+  en: 0a9b2c25db2c8bbe
+  zh: 04951eec6352f1ba
+/deepseek-ai-dsh-web-fetch-screened/use-this-package/when-to-choose-it:
+  en: d38a4b3366ea6d0b
+  zh: 473bced3d51beda9
+/deepseek-ai-dsh-web-fetch-screened/use-this-package/minimal-configuration:
+  en: aa76fc1485466659
+  zh: 1d7323877bbeeaef
+/deepseek-ai-dsh-web-fetch-screened/use-this-package/what-a-fetch-returns:
+  en: 712517e49102c203
+  zh: 0f8fc2bc812380cd
+/deepseek-ai-dsh-web-fetch-screened/use-this-package/failures-and-recovery:
+  en: 4c754c46403d5cd0
+  zh: e48749b9ab4a3fd0
+/deepseek-ai-dsh-web-fetch-screened/understand-the-implementation:
+  en: 9842c69ad3636bb3
+  zh: 3cdc3f816cbdd0cb
+/deepseek-ai-dsh-web-fetch-screened/understand-the-implementation/design-philosophy:
+  en: f21e48a19f9a0ea0
+  zh: 76ee96bde75218f4
+/deepseek-ai-dsh-web-fetch-screened/understand-the-implementation/source-map:
+  en: f598b5c7df163af8
+  zh: 8c23dfc0fd21ef6a
+/deepseek-ai-dsh-web-fetch-screened/understand-the-implementation/read-path:
+  en: cec19b30370374e3
+  zh: 412f261eb78ffa74
+/deepseek-ai-dsh-web-fetch-screened/further-exploration:
+  en: 3eeb85d8655aa880
+  zh: 838e5d39a8d562da
+/deepseek-ai-dsh-web-fetch-screened/model-experience:
+  en: ab4ee360b17813cf
+  zh: e89f475189777c0b
+/deepseek-ai-dsh-web-fetch-screened/model-experience/kv-cache-effect:
+  en: 40294c1c31b74824
+  zh: d75d48f485447a74
+/deepseek-ai-dsh-web-fetch-screened/known-limitations-and-deferred-work:
+  en: 7cffd876f6af7771
+  zh: 099c9b99f3f48569
+/deepseek-ai-dsh-web-fetch-screened/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 3bb0c20c93f16f98
