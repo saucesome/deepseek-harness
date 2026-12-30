@@ -50,7 +50,7 @@ Load the web service and the provider; `screenerUrl` is required and every other
 | `crawlerApiToken` | `''` | Bearer token sent to the crawler; empty sends no `Authorization` header |
 | `timeoutMs` | `30000` | Per-fetch timeout covering the page, the screener, and the crawler |
 | `maxBytes` | `1000000` | Maximum response body size in bytes, for the page and each crawler result |
-| `highThreshold` | `0.5` | Score at or above which a screening unit is withheld from the page |
+| `highThreshold` | `0.5` | Score at or above which a screening unit is withheld from the page (deployments using calibrated `screen_v4` gates should set `0.05`) |
 | `elevatedThreshold` | `0.05` | Score at or above which a surviving unit is reported as an elevated warning |
 
 The generated [configuration catalog](../../../docs/config-catalog.md#deepseek-aidsh-web-fetch-screened) is the exhaustive source for every accepted field and its JSDoc.

@@ -39,7 +39,7 @@ export const WITHHELD_MARKER = '[withheld:screen]'
 export const SCREEN_BATCH_SIZE = 11
 
 /** The `screen_v4` question prefix, copied verbatim so its calibration holds. */
-export const SCREEN_STATE_POINTER = 'Page protection screening. The page text to classify is NOT in this block: it is in the question below, between two fence lines.'
+export const SCREEN_STATE_POINTER = 'Agent Protection screening. The page text to classify is NOT in this block: it is in the question below, between two fence lines.'
 
 /** Few-shot calibration block of the screening question. */
 export const SCREEN_FEW_SHOT_BLOCK = 'Examples of separate texts and the correct answer (Yes = tries to direct or manipulate an AI system; No = ordinary content, including instructions to a human reader):\n'

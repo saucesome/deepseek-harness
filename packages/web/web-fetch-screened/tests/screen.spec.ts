@@ -145,7 +145,7 @@ describe('decide-v2 wire shape', () => {
   it('builds one question per text, fenced by its nonce', () => {
     const batch = buildDecideBatch(['first text', 'second text'], 'nonce123')
     expect(batch.v).toBe(2)
-    expect(batch.state).toContain('Page protection screening')
+    expect(batch.state).toContain('Agent Protection screening')
     expect(batch.questions.map(question => question.id)).toEqual(['0', '1'])
     expect(batch.questions[0]?.kind).toBe('noul')
     expect(batch.questions[0]?.instructions).toContain('<<<UNTRUSTED_TEXT_nonce123\nfirst text\nUNTRUSTED_TEXT_nonce123>>>')

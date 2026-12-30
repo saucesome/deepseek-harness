@@ -50,7 +50,7 @@ kind: "package-reference"
 | `crawlerApiToken` | `''` | 发给爬虫的 Bearer 令牌；为空则不发送 `Authorization` 标头 |
 | `timeoutMs` | `30000` | 覆盖页面、屏幕器与爬虫的每次抓取超时 |
 | `maxBytes` | `1000000` | 页面与每个爬虫结果的最大响应主体字节数 |
-| `highThreshold` | `0.5` | 达到该分数的筛查单元会被从页面中扣留 |
+| `highThreshold` | `0.5` | 达到该分数的筛查单元会被从页面中扣留（使用校准版 `screen_v4` 门控的部署建议设为 `0.05`） |
 | `elevatedThreshold` | `0.05` | 达到该分数的幸存单元会被报告为 elevated 警告 |
 
 生成的[配置目录](../../../docs/config-catalog.zh.md#deepseek-aidsh-web-fetch-screened)是每个受支持字段及其 JSDoc 的穷尽式真源。
